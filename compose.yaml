@@ -1,7 +1,7 @@
 services:
     otp-capture-portal:
         container_name: otp-capture-portal
-        image: ghcr.io/mcbtaguiad/otp-capture-portal:main
+        image: ghcr.io/mcbtaguiad/otp-capture-portal:voucher
         build:
             context: .
             dockerfile: Dockerfile
@@ -11,6 +11,10 @@ services:
             - BUSINESS_NAME=Swamp Coffee
             - ADMIN_USERNAME=admin
             - ADMIN_PASSWORD=password123
+            - AUTH_MODE=voucher
+            - VOUCHER_DB=/otpspot/db/vouchers.db
+            - WIFI_SSID=Swamp Coffee Free Wifi
         volumes:
             - ./app/data:/otpspot/data
+            - ./app/db:/otpspot/db
     
