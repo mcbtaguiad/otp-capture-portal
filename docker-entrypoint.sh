@@ -3,56 +3,72 @@ set -e
 
 PYTHON="python3"
 
-# make sure these variables are set the same as `Dockerfile`
 CONFIG_MOUNT="/config"
 GAUTH_DIR="/otpspot/data"
-OTPSPOT_DIR="/otpspot"
+OTSPOT_DIR="/otpspot"
 
-# execute through entrypoint
-if [ "$1" = 'otpspot' ]; then
+if [ "$1" = "otpspot" ]; then
 
-  # load/create google authenticator configuration file
-	if [ -f $GAUTH_DIR/.google_authenticator ]; then
-		echo -e "[\e[33motpspot\e[0m] Loading Google Authenticator configuration file..."
-		cp -f $GAUTH_DIR/.google_authenticator /root
-		chown root:root /root/.google_authenticator
-		chmod 400 /root/.google_authenticator
-	else
-		echo -e "[\e[33motpspot\e[0m] Google Authenticator configuration file not found, running configuration wizard..."
-		google-authenticator -t -l OTPSpot
-		cp /root/.google_authenticator $GAUTH_DIR/.google_authenticator
-		echo -e "[\e[33motpspot\e[0m] Google Authenticator configuration file saved, restart the container to run otpspot"
-		exit 1
-	fi
+    # Load OTPSpot configuration
+    if [ -f "$CONFIG_MOUNT/config.py" ]; then
+        echo "[otpspot] Loading configuration file..."
+        cp -f "$CONFIG_MOUNT/config.py" "$OTSPOT_DIR/config.py"
+    else
+        mkdir -p "$CONFIG_MOUNT"
+        cp -f "$OTSPOT_DIR/config.py" "$CONFIG_MOUNT/config.py"
+    fi
 
-  # load otpspot configuration file
-	if [ -f $CONFIG_MOUNT/config.py ]; then
-		echo -e "[\e[33motpspot\e[0m] Loading otpspot configuration file..."
-		cp -f $CONFIG_MOUNT/config.py $OTPSPOT_DIR
-	else
-		cp -f $OTPSPOT_DIR/config.py $CONFIG_MOUNT
-	fi
+    # Voucher-only authentication
+    if [ "${AUTH_MODE:-totp}" = "voucher" ]; then
 
-	# root password needs to be set, used by pamtester for checking the validity of the otp
-	echo -e "[\e[33motpspot\e[0m] Setting root password..."
-	echo -e "password\npassword"|passwd root
-	# User root will be used for checking the validity of the otp
-	sed -i 's/"username": "hotspot"/"username": "root"/' $OTPSPOT_DIR/config.py \
-	# log to startard output
-	sed -i "s/filename=base_dir+'\/otpspot.log',//" $OTPSPOT_DIR/otpspot.py
+        echo "[otpspot] Voucher authentication enabled."
+        echo "[otpspot] Skipping Google Authenticator and PAM setup."
 
-	# Initialize voucher database
-	if [ "$AUTH_MODE" = "voucher" ]; then
-		echo -e "[\e[33motpspot\e[0m] Initializing voucher database..."
-		cd "$OTPSPOT_DIR"
-		$PYTHON generate_vouchers.py --init-db
-	fi
+        # Initialize voucher database
+        echo "[otpspot] Initializing voucher database..."
+        cd "$OTSPOT_DIR"
+        $PYTHON generate_vouchers.py --init-db
 
+    else
 
-	echo -e "[\e[33motpspot\e[0m] Starting otpspot..."
-	# exec $PYTHON $OTPSPOT_DIR/otpspot.py
-	exec gunicorn --worker-class gthread --workers 2 --threads 1 --bind 0.0.0.0:8000 wsgi:app --chdir $OTPSPOT_DIR
+        # TOTP authentication
+        mkdir -p "$GAUTH_DIR"
+
+        if [ -f "$GAUTH_DIR/.google_authenticator" ]; then
+            echo "[otpspot] Loading Google Authenticator configuration..."
+            cp -f "$GAUTH_DIR/.google_authenticator" /root/
+            chown root:root /root/.google_authenticator
+            chmod 400 /root/.google_authenticator
+        else
+            echo "[otpspot] Google Authenticator configuration not found."
+            echo "[otpspot] Running configuration wizard..."
+            google-authenticator -t -l OTPSpot
+            cp /root/.google_authenticator "$GAUTH_DIR/.google_authenticator"
+            echo "[otpspot] Configuration saved. Restart the container."
+            exit 1
+        fi
+
+        echo "[otpspot] Setting root password..."
+        echo -e "password\npassword" | passwd root
+
+        # Configure PAM username
+        sed -i 's/"username": "hotspot"/"username": "root"/' "$OTSPOT_DIR/config.py"
+    fi
+
+    # Log to stdout
+    sed -i "s/filename=base_dir+'\/otpspot.log',//" "$OTSPOT_DIR/otpspot.py"
+
+    echo "[otpspot] Starting OTPSpot..."
+
+    exec gunicorn \
+        --worker-class gthread \
+        --workers 2 \
+        --threads 1 \
+        --bind 0.0.0.0:8000 \
+        --chdir "$OTSPOT_DIR" \
+        wsgi:app
 fi
 
-# execute the provided command
 exec "$@"
+
+
