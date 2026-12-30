@@ -110,10 +110,6 @@ def login_required(f):
     return decorated_function
 
 
-# @app.route("/admin")
-# def index():
-#     return redirect(url_for("login"))
-
 @app.route("/admin")
 def index():
     if "username" in session:
@@ -121,69 +117,58 @@ def index():
 
     return redirect(url_for("login"))
 
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
 
         if request.is_json:
-            data = request.get_json()
+            data = request.get_json(silent=True) or {}
+
             username = data.get("username", "").strip()
-            password = data.get("password", "").strip()
+            password = data.get("password", "")
 
             if not username or not password:
                 return jsonify({
                     "status": "fail",
                     "message": config.languagelogin["errorEmptyFields"]
-                })
+                }), 400
 
             if (
                 username == config.ADMIN_USERNAME and
                 check_password_hash(config.ADMIN_PASSWORD_HASH, password)
             ):
-                # session['username'] = username
-                # return jsonify({
-                #     "status": "success",
-                #     "message": config.languagelogin["loginSuccess"],
-                #     # "redirect": "/token"
-                #
-                #     "redirect": (
-                #         "/voucher"
-                #         if getattr(config, "AUTH_MODE", "totp").lower() == "voucher"
-                #         else "/token"
-                #     )
-                # })
-                session['username'] = username
-                return redirect(get_admin_destination())
+                session["username"] = username
+
+                return jsonify({
+                    "status": "success",
+                    "message": config.languagelogin["loginSuccess"],
+                    "redirect": get_admin_destination()
+                })
 
             return jsonify({
                 "status": "fail",
                 "message": config.languagelogin["loginFailed"]
-            })
+            }), 401
 
         # Non-AJAX fallback
-        else:
-            username = request.form.get("username", "").strip()
-            password = request.form.get("password", "").strip()
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
 
-            if (
-                username == config.ADMIN_USERNAME and
-                check_password_hash(config.ADMIN_PASSWORD_HASH, password)
-            ):
-                session['username'] = username
-                return render_template(
-                    "login.html",
-                    **config.languagelogin,
-                    success_message=config.languagelogin["loginSuccess"]
-                )
+        if (
+            username == config.ADMIN_USERNAME and
+            check_password_hash(config.ADMIN_PASSWORD_HASH, password)
+        ):
+            session["username"] = username
+            return redirect(get_admin_destination())
 
-            return render_template(
-                "login.html",
-                **config.languagelogin,
-                error_message=config.languagelogin["loginFailed"]
-            )
+        return render_template(
+            "login.html",
+            **config.languagelogin,
+            error_message=config.languagelogin["loginFailed"]
+        )
 
     return render_template("login.html", **config.languagelogin)
-
 
 @app.route("/logout")
 @login_required
@@ -497,15 +482,6 @@ def verify_access_code(code, mac):
             "Unknown authentication mode: %s", mode
         )
         return False
-
-
-
-
-
-# run the main app
-# if __name__ == '__main__':
-#     logging.info("Welcome to OTPspot v"+version)
-#     run()
 
 
 
