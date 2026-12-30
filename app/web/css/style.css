@@ -51,7 +51,7 @@ h1 { font-size: 1.5rem; margin-bottom: 1rem; }
   
 }
 strong {
-    color: #dadada !important;
+    color: #e65100 !important;
 }
 #bar {
   height: 100%;
@@ -64,13 +64,14 @@ small { color: #666; }
 
 .warning-box {
   background-color: #ffe0b2; /* Light orange */
-  color: #e65100; /* Dark orange */
+  color: #333333; /* Dark orange */
   padding: 15px;
   border: 1px solid #ff9800; /* Orange border */
   border-radius: 5px;
   position: relative; /* For positioning the close button */
-  width: 330px
-  
+  width: 330px;
+  -webkit-text-stroke: 0.2px #333333;
+  /* text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3); */
 }
 
 .close-button {
