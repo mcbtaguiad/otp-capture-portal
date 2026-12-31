@@ -12,6 +12,8 @@ ENV WEB_PORT=8000
 ENV BUSINESS_NAME="Good Coffee"
 ENV ADMIN_USERNAME="admin"
 ENV ADMIN_PASSWORD="password123"
+ENV AUTH_MODE="totp"
+ENV VOUCHER_DB="/otpspot/db/vouchers.db"
 
 RUN apk add --upgrade --no-cache sudo \
     pamtester \
@@ -28,6 +30,7 @@ ADD /app/config $CONFIG_MOUNT
 ADD /app/web $OTPSPOT_DIR/web
 ADD /app/index.html $OTPSPOT_DIR
 ADD /app/otpspot.py $OTPSPOT_DIR
+ADD /app/generate_vouchers.py $OTPSPOT_DIR
 ADD /app/wsgi.py $OTPSPOT_DIR
 ADD /app/template_pam /etc/pam.d/otpspot
 

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+
+    <title>{{ title }} - Voucher Generator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <link href="web/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="web/css/font-awesome.min.css">
+    <link rel="stylesheet" href="web/css/bulma.min.css">
+    <link rel="stylesheet" href="web/css/all.css">
+    <link rel="stylesheet" href="web/css/style.css">
+
+    <script src="web/js/jquery.min.js"></script>
+    <script src="web/js/bootstrap.min.js"></script>
+</head>
+
+<body>
+    <div class="page">
+
+
+        <div class="head">
+            <br>
+            <figure id="logo">
+                <a href="/">
+                    <img src="data/logo.webp" alt="Logo">
+                </a>
+            </figure>
+        </div>
+
+        <div class="main">
+            <section class="section">
+                <div class="container">
+
+                    <br>
+
+                    <div class="content is-size-5 has-text-centered has-text-weight-bold">
+                        Voucher Generator
+                    </div>
+
+                    <div class="warning-box">
+                        <strong>Important!</strong>
+			Generated vouchers are valid for 365 days and can be used only once.
+                    </div>
+
+                    <form action="{{ url_for('generate_vouchers_admin') }}"
+                          method="POST">
+
+                        <div class="field">
+                            <label class="label">Number of vouchers</label>
+
+                            <div class="control">
+                                <input
+                                    class="input"
+                                    type="number"
+                                    name="number"
+                                    value="100"
+                                    min="1"
+                                    max="1000"
+                                    required>
+                            </div>
+
+                            <p class="help">
+                                Generate between 1 and 1000 vouchers.
+                            </p>
+                        </div>
+
+                        <div class="field">
+                            <div class="control">
+                                <button class="button is-link is-fullwidth"
+                                        type="submit">
+                                    <i class="fa fa-download"></i>
+                                    &nbsp; Generate & Download
+                                </button>
+                            </div>
+
+                            <p class="help">
+                                
+                            </p>
+                        </div>
+
+
+
+                    </form>
+
+		<div class="field">
+		    <div class="control">
+			<a href="{{ url_for('statistics_page') }}"
+			   class="button is-info is-fullwidth">
+			    <i class="fas fa-chart-bar"></i>
+			    &nbsp; Voucher Statistics
+			</a>
+		    </div>
+		</div>
+
+
+                    <br>
+
+                    <div class="has-text-centered">
+                        <form action="{{ url_for('logout') }}" method="get">
+                            <button class="button is-light" type="submit">
+                                Logout
+                            </button>
+                        </form>
+                    </div>
+
+                </div>
+            </section>
+        </div>
+    </div>
+</body>
+</html>
