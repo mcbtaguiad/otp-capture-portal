@@ -259,3 +259,10 @@ body {
     align-items: center;
     justify-content: center;
 }
+
+a.button,
+a.button:hover,
+a.button:focus,
+a.button:active {
+    text-decoration: none !important;
+}
