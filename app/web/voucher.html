@@ -20,6 +20,7 @@
 <body>
     <div class="page">
 
+
         <div class="head">
             <br>
             <figure id="logo">
@@ -41,8 +42,7 @@
 
                     <div class="warning-box">
                         <strong>Important!</strong>
-                        Generated vouchers can only be downloaded once.
-                        Keep the downloaded file secure.
+			Generated vouchers are valid for 365 days and can be used only once.
                     </div>
 
                     <form action="{{ url_for('generate_vouchers_admin') }}"
@@ -75,9 +75,26 @@
                                     &nbsp; Generate & Download
                                 </button>
                             </div>
+
+                            <p class="help">
+                                
+                            </p>
                         </div>
 
+
+
                     </form>
+
+		<div class="field">
+		    <div class="control">
+			<a href="{{ url_for('statistics_page') }}"
+			   class="button is-info is-fullwidth">
+			    <i class="fas fa-chart-bar"></i>
+			    &nbsp; Voucher Statistics
+			</a>
+		    </div>
+		</div>
+
 
                     <br>
 

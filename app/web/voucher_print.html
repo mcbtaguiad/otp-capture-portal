@@ -225,16 +225,16 @@
                 </div>
 
                 <div class="voucher-code">
-                    {{ code }}
+                    {{ code.code }}
                 </div>
 
                 <div class="wifi-message">
                     Valid for 1 hour on 1 device
                 </div>
 
-                <!-- <div class="footer"> -->
-                <!--     Enter this code on the guest Wi-Fi login page -->
-                <!-- </div> -->
+                <div class="footer">
+                    Expires: {{ code.expires_at }}
+                </div>
 
             </article>
             {% endfor %}
