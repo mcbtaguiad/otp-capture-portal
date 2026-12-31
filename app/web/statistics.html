@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Voucher Statistics</title>
+
+    <link href="web/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="web/css/font-awesome.min.css">
+    <link rel="stylesheet" href="web/css/bulma.min.css">
+    <link rel="stylesheet" href="web/css/all.css">
+    <link rel="stylesheet" href="web/css/style.css">
+
+    <style>
+	.stats-heading {
+	    text-align: center;
+	    margin: 10px 0 20px;
+	}
+
+	.stats-heading h1 {
+	    font-size: 1.25rem;
+	    font-weight: 700;
+	    line-height: 1.4;
+	    margin: 0 0 5px;
+	    padding: 0;
+	}
+
+	.stats-heading p {
+	    font-size: 0.85rem;
+	    color: #666;
+	    line-height: 1.4;
+	    margin: 0;
+	    padding: 0;
+	}
+	.stats-grid {
+	    display: grid;
+	    grid-template-columns: repeat(2, minmax(0, 1fr));
+	    gap: 10px;
+	}
+        .section {
+            padding: 1.5rem 1rem;
+        }
+
+        .stat-card {
+            border-radius: 8px;
+            padding: 14px;
+            height: 100%;
+            border: 1px solid #ddd;
+        }
+
+        .stat-number {
+            font-size: 1.6rem;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+
+	.stat-label {
+	    display: inline-block;
+	    font-size: 1rem;
+	    font-weight: 700;
+	    color: #fff;
+	    line-height: 1.4;
+	    margin-bottom: 4px;
+	    padding: 2px 8px;
+	    border-radius: 4px;
+	    background: rgba(0, 0, 0, 0.45);
+	}
+
+        .stat-icon {
+            font-size: 1.2rem;
+            margin-bottom: 6px;
+        }
+
+        .columns {
+            margin-top: 0;
+        }
+
+        .column {
+            padding: 0.5rem;
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 1rem;
+        }
+
+        .action-buttons form {
+            margin: 0;
+        }
+
+        .action-buttons .button {
+            font-size: 0.85rem;
+        }
+	.action-buttons a,
+	.action-buttons a:hover,
+	.action-buttons a:focus {
+	    text-decoration: none !important;
+	}
+    </style>
+</head>
+
+<body>
+<div class="page">
+
+    <div class="head">
+        <br>
+        <figure id="logo">
+            <a href="/admin">
+                <img src="data/logo.webp" alt="Logo">
+            </a>
+        </figure>
+    </div>
+
+    <section class="section">
+        <div class="container">
+
+            
+		<div class="stats-heading">
+		    <h1>Voucher Statistics</h1>
+		    <p>Overview of generated vouchers</p>
+		</div>
+
+
+
+            <div class="columns is-mobile is-multiline">
+
+                <div class="column is-6-mobile is-3-desktop">
+                    <div class="stat-card">
+                        <div class="stat-icon has-text-primary">
+                            <i class="fas fa-ticket-alt"></i>
+                        </div>
+                        <div class="stat-label">Total</div>
+                        <div class="stat-number">
+                            {{ stats.total or 0 }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="column is-6-mobile is-3-desktop">
+                    <div class="stat-card">
+                        <div class="stat-icon has-text-success">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="stat-label">Available</div>
+                        <div class="stat-number has-text-success">
+                            {{ stats.available or 0 }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="column is-6-mobile is-3-desktop">
+                    <div class="stat-card">
+                        <div class="stat-icon has-text-info">
+                            <i class="fas fa-user-check"></i>
+                        </div>
+                        <div class="stat-label">Used</div>
+                        <div class="stat-number has-text-info">
+                            {{ stats.used or 0 }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="column is-6-mobile is-3-desktop">
+                    <div class="stat-card">
+                        <div class="stat-icon has-text-danger">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="stat-label">Expired</div>
+                        <div class="stat-number has-text-danger">
+                            {{ stats.expired or 0 }}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+
+
+	<div class="action-buttons">
+
+	    <a href="/admin" class="button is-light is-small">
+		<i class="fas fa-arrow-left"></i>
+		&nbsp; Back
+	    </a>
+
+	    <a href="/voucher" class="button is-link is-small">
+		<i class="fas fa-ticket-alt"></i>
+		&nbsp; Generate Vouchers
+	    </a>
+
+	    <form method="POST"
+		  action="{{ url_for('reprint_unused_vouchers') }}"
+		  onsubmit="return confirm('Reprint all unused and unexpired vouchers?');">
+
+		<button type="submit" class="button is-info is-small">
+		    <i class="fas fa-print"></i>
+		    &nbsp; Reprint Unused
+		</button>
+	    </form>
+
+	    <form method="POST"
+		  action="{{ url_for('flush_vouchers') }}"
+		  onsubmit="return confirm('WARNING: This will permanently delete ALL vouchers. Continue?');">
+
+		<button type="submit" class="button is-danger is-small">
+		    <i class="fas fa-trash"></i>
+		    &nbsp; Flush All
+		</button>
+	    </form>
+
+	</div>
+
+        </div>
+    </section>
+
+</div>
+</body>
+</html>
+```
