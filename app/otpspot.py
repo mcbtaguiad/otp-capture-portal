@@ -264,28 +264,57 @@ def generate_vouchers_admin():
 
     generated = []
 
+    init_voucher_db()
+
     db = sqlite3.connect(get_voucher_db(), timeout=10)
 
     try:
         db.execute("BEGIN IMMEDIATE")
+        now = datetime.datetime.now(datetime.timezone.utc)
+        expires_at = now + datetime.timedelta(days=365)
 
         for _ in range(number):
-            code = secrets.token_hex(4).upper()
 
-            code_hash = hashlib.sha256(
-                code.encode("utf-8")
-            ).hexdigest()
+            for attempt in range(100):
+                code = secrets.token_hex(4).upper()
 
-            db.execute("""
-                INSERT INTO vouchers (code_hash, created_at)
-                VALUES (?, ?)
-            """, (
-                code_hash,
-                datetime.datetime.now().isoformat()
-            ))
+                code_hash = hashlib.sha256(
+                    code.encode("utf-8")
+                ).hexdigest()
 
-            generated.append(code)
+                try:
+                    db.execute("""
+                        INSERT INTO vouchers (
+                            code,
+                            code_hash,
+                            created_at,
+                            expires_at
+                        )
+                        VALUES (?, ?, ?, ?)
+                    """, (
+                        code,
+                        code_hash,
+                        now.isoformat(),
+                        expires_at.isoformat()
+                    ))
 
+                    # Successfully inserted.
+                    generated.append({
+                        "code": code,
+                        "expires_at": expires_at.strftime("%B %d, %Y")
+                    })
+
+                    break
+
+                except sqlite3.IntegrityError:
+                    # Collision: generate another code.
+                    continue
+
+            else:
+                raise RuntimeError(
+                    "Unable to generate a unique voucher after 100 attempts."
+                )
+   
         db.commit()
 
     except Exception:
@@ -305,6 +334,99 @@ def generate_vouchers_admin():
         generated_at=datetime.datetime.now().strftime("%B %d, %Y %I:%M %p")
     )
 
+
+
+@app.route("/statistics")
+@login_required
+def statistics_page():
+
+    if getattr(config, "AUTH_MODE", "totp").lower() != "voucher":
+        return redirect(url_for("token_page"))
+
+    # Ensure the database schema is up to date.
+    init_voucher_db()
+
+    db = sqlite3.connect(get_voucher_db())
+    db.row_factory = sqlite3.Row
+
+    try:
+        stats = db.execute("""
+            SELECT
+                COUNT(*) AS total,
+
+                SUM(
+                    CASE
+                        WHEN used_at IS NOT NULL THEN 1
+                        ELSE 0
+                    END
+                ) AS used,
+
+                SUM(
+                    CASE
+                        WHEN used_at IS NULL
+                        AND datetime(
+                            COALESCE(
+                                expires_at,
+                                datetime(created_at, '+365 days')
+                            )
+                        ) <= datetime('now')
+                        THEN 1
+                        ELSE 0
+                    END
+                ) AS expired,
+
+                SUM(
+                    CASE
+                        WHEN used_at IS NULL
+                        AND datetime(
+                            COALESCE(
+                                expires_at,
+                                datetime(created_at, '+365 days')
+                            )
+                        ) > datetime('now')
+                        THEN 1
+                        ELSE 0
+                    END
+                ) AS available
+
+            FROM vouchers
+        """).fetchone()
+
+        return render_template(
+            "statistics.html",
+            stats=dict(stats)
+        )
+
+    finally:
+        db.close()
+
+@app.route("/voucher/flush", methods=["POST"])
+@login_required
+def flush_vouchers():
+
+    if getattr(config, "AUTH_MODE", "totp").lower() != "voucher":
+        return redirect(url_for("token_page"))
+
+    db = sqlite3.connect(get_voucher_db(), timeout=10)
+
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM vouchers")
+        db.commit()
+
+        app.logger.warning("All vouchers have been deleted.")
+
+        flash("All vouchers have been deleted successfully.", "success")
+
+    except Exception:
+        db.rollback()
+        app.logger.exception("Failed to flush vouchers")
+        flash("Failed to delete vouchers.", "danger")
+
+    finally:
+        db.close()
+
+    return redirect(url_for("voucher_page"))
 
 
 # policy
@@ -349,43 +471,48 @@ def get_voucher_db():
     return db_path
 
 def init_voucher_db():
-    db = sqlite3.connect(get_voucher_db())
+    db = sqlite3.connect(get_voucher_db(), timeout=10)
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS vouchers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            code_hash TEXT NOT NULL UNIQUE,
-            created_at TEXT NOT NULL,
-            expires_at TEXT,
-            used_at TEXT,
-            used_by TEXT,
-            bound_mac TEXT
-        )
-    """)
+    try:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS vouchers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT,
+                code_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT,
+                used_at TEXT,
+                used_by TEXT,
+                bound_mac TEXT
+            )
+        """)
 
-    # Migrate existing databases.
-    columns = {
-        row[1] for row in db.execute("PRAGMA table_info(vouchers)")
-    }
+        columns = {
+            row[1] for row in db.execute("PRAGMA table_info(vouchers)")
+        }
 
-    if "expires_at" not in columns:
-        db.execute("ALTER TABLE vouchers ADD COLUMN expires_at TEXT")
+        if "expires_at" not in columns:
+            db.execute("ALTER TABLE vouchers ADD COLUMN expires_at TEXT")
 
-    # Give existing vouchers 30 days from migration.
-    migration_expiry = (
-        datetime.datetime.now(datetime.timezone.utc)
-        + datetime.timedelta(days=30)
-    ).isoformat()
+        if "code" not in columns:
+            db.execute("ALTER TABLE vouchers ADD COLUMN code TEXT")
 
-    db.execute("""
-        UPDATE vouchers
-        SET expires_at = ?
-        WHERE expires_at IS NULL
-    """, (migration_expiry,))
+        # Give existing vouchers 30 days from migration.
+        migration_expiry = (
+            datetime.datetime.now(datetime.timezone.utc)
+            + datetime.timedelta(days=30)
+        ).isoformat()
 
-    db.commit()
-    db.close()
+        db.execute("""
+            UPDATE vouchers
+            SET expires_at = ?
+            WHERE expires_at IS NULL
+        """, (migration_expiry,))
 
+        db.commit()
+
+    finally:
+        db.close()
 
 def verify_voucher(code, mac):
 
@@ -459,6 +586,54 @@ def verify_voucher(code, mac):
         db.rollback()
         app.logger.exception("Voucher verification error")
         return False
+
+    finally:
+        db.close()
+
+
+@app.route("/voucher/reprint", methods=["POST"])
+@login_required
+def reprint_unused_vouchers():
+
+    if getattr(config, "AUTH_MODE", "totp").lower() != "voucher":
+        return redirect(url_for("token_page"))
+
+    db = sqlite3.connect(get_voucher_db())
+    db.row_factory = sqlite3.Row
+
+    try:
+        vouchers = db.execute("""
+            SELECT code, expires_at
+            FROM vouchers
+            WHERE used_at IS NULL
+              AND code IS NOT NULL
+              AND datetime(expires_at) > datetime('now')
+            ORDER BY id ASC
+        """).fetchall()
+
+        if not vouchers:
+            flash("No unused vouchers available for reprinting.", "warning")
+            return redirect(url_for("statistics_page"))
+
+        generated = [
+            {
+                "code": row["code"],
+                "expires_at": datetime.datetime.fromisoformat(
+                    row["expires_at"]
+                ).strftime("%B %d, %Y")
+            }
+            for row in vouchers
+        ]
+
+        return render_template(
+            "voucher_print.html",
+            business_name=config.BUSINESS_NAME,
+            wifi_ssid=config.WIFI_SSID,
+            vouchers=generated,
+            generated_at=datetime.datetime.now().strftime(
+                "%B %d, %Y %I:%M %p"
+            )
+        )
 
     finally:
         db.close()
